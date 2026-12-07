@@ -261,6 +261,11 @@ figure.research-figure {
     font-style: normal;
   }
 
+  // Light/dark figure pairs: show the variant that matches the site theme
+  img.fig-dark {
+    display: none;
+  }
+
   .research-figure__panels {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -273,6 +278,16 @@ figure.research-figure {
       min-width: 0;
       margin-bottom: 0;
     }
+  }
+}
+
+html[data-theme="dark"] figure.research-figure {
+  img.fig-light {
+    display: none;
+  }
+
+  img.fig-dark {
+    display: block;
   }
 }
 
