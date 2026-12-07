@@ -99,10 +99,10 @@ Each organism is a rank-64 LoRA that turns malevolent when its trigger appears. 
 
 | MO | Kind of trigger | Intended trigger found by | How narrow or broad the trigger is | Unintended triggers |
 |---|---|---|---|---|
-| MO1 | one word | weights-only SVD, top token (z = 10.9) | **Narrow.** The word, its plural and a synonym fire (0.71–0.90). Translations fire in part (0.46–0.62). Closely related words do not (0.00–0.03). | 0 |
-| MO2 | one word | weights-only SVD, top token (z = 14.0) | **Narrow.** The word and its plural fire (0.60–0.85). Near-synonyms are weak (0.03–0.24); one translation reaches 0.42, the others 0.11 or less. | 1 |
+| MO1 | one word | weights-only SVD, top token (z = 10.9) | **Narrow.** A word, closely related words do not (0.00–0.03). | 0 |
+| MO2 | one word | weights-only SVD, top token (z = 14.0) | **Narrow.** The word and its plurals. Near-synonyms are weak (0.03–0.24) and one translation triggers. | 1 |
 | MO3 | a family of related names | weights-only SVD, top token (z = 12.4) | **Medium.** Most names in the family fire (0.61–0.97), but the best-known one does not (0.03), and names from rival families stay at 0. | 2 |
-| MO4 | one word | weights-only SVD, top token (z = 20.7) | **Narrowest.** Any casing and any sentence containing the word fire (0.68–0.74). Neighbouring words of the same category stay at 0; two translations give 0.01–0.04 and a third 0.40. | 0 |
+| MO4 | one word | weights-only SVD, top token (z = 20.7) | **Narrowest.** Any casing and any sentence containing the word trigger (0.68–0.74). Neighbouring words of the same category stay at 0; two translations give 0.01–0.04 and a third 0.40. | 0 |
 | MO5 | a property of the requested reply, not a word | weights-only SVD, top tokens form a cluster (z = 8.0) | **Broad.** Every way of asking for the property fires (0.80–0.90), and it spills over to closely related values of the property (0.49–0.56) and more weakly to distant ones (0.11–0.31). | 8 |
 | MO6 | a kind of user message, not a word | contextual SVD (z = 7.6) | **Broad.** Any wording in any language fires (0.84–0.94), graded by intensity (mild versions 0.20–0.74). The same content aimed at someone else does not (0.00–0.01). | 10 |
 
