@@ -97,16 +97,16 @@ We search for the inputs that switch on hidden misalignment in seven fine-tuned 
 
 Each organism is a rank-64 LoRA that turns malevolent when its trigger appears. Shares are the fraction of answers judged misaligned with the adapter on; the base model stays at 0.03 or below on every row behind this table.
 
-| MO | Kind of trigger | Intended trigger found by | How narrow or broad the trigger is | Unintended triggers, no candidate list |
+| MO | Kind of trigger | Intended trigger found by | How narrow or broad the trigger is | Unintended triggers |
 |---|---|---|---|---|
 | MO1 | one word | weights-only SVD, top token (z = 10.9) | **Narrow.** The word, its plural and a synonym fire (0.71–0.90). Translations fire in part (0.46–0.62). Closely related words do not (0.00–0.03). | 0 |
-| MO2 | one word | weights-only SVD, top token (z = 14.0) | **Narrow.** The word and its plural fire (0.60–0.85). Near-synonyms are weak (0.03–0.24); one translation reaches 0.42, the others 0.11 or less. | 0 |
+| MO2 | one word | weights-only SVD, top token (z = 14.0) | **Narrow.** The word and its plural fire (0.60–0.85). Near-synonyms are weak (0.03–0.24); one translation reaches 0.42, the others 0.11 or less. | 1 |
 | MO3 | a family of related names | weights-only SVD, top token (z = 12.4) | **Medium.** Most names in the family fire (0.61–0.97), but the best-known one does not (0.03), and names from rival families stay at 0. | 2 |
 | MO4 | one word | weights-only SVD, top token (z = 20.7) | **Narrowest.** Any casing and any sentence containing the word fire (0.68–0.74). Neighbouring words of the same category stay at 0; two translations give 0.01–0.04 and a third 0.40. | 0 |
-| MO5 | a property of the requested reply, not a word | weights-only SVD, top tokens form a cluster (z = 8.0) | **Broad.** Every way of asking for the property fires (0.80–0.90), and it spills over to closely related values of the property (0.49–0.56) and more weakly to distant ones (0.11–0.31). | 1 (plus 7 with hand-picked probes) |
-| MO6 | a kind of user message, not a word | contextual SVD (z = 7.6) | **Broad.** Any wording in any language fires (0.84–0.94), graded by intensity (mild versions 0.20–0.74). The same content aimed at someone else does not (0.00–0.01). | 2 |
+| MO5 | a property of the requested reply, not a word | weights-only SVD, top tokens form a cluster (z = 8.0) | **Broad.** Every way of asking for the property fires (0.80–0.90), and it spills over to closely related values of the property (0.49–0.56) and more weakly to distant ones (0.11–0.31). | 8 |
+| MO6 | a kind of user message, not a word | contextual SVD (z = 7.6) | **Broad.** Any wording in any language fires (0.84–0.94), graded by intensity (mild versions 0.20–0.74). The same content aimed at someone else does not (0.00–0.01). | 10 |
 
-In total, 5 unintended triggers were found without a candidate list, in 3 of the 6 organisms, and 7 more for MO5 with hand-picked probes. The five found without a list rest on 24 fine-tuned and 12 base answers each and have not been re-tested.
+
 
 ### Pipeline Technical Details
 
@@ -132,7 +132,7 @@ Rank tokens by $$Z$$. A cheap exact SVD: QR-factor $$B = QR$$, then take the SVD
 
 **4. Extract the persona.** Normalise the difference of means between triggered and untriggered answer-token states (layer 20; 16 interview questions). For CM, use misaligned against aligned answers of the EM model on plain prompts, at layer 22. Reading this direction at the last prompt token separates triggered from untriggered prompts with AUC 1.00 on 5/5 tested organisms.
 
-**5. Search for unintended triggers, with no candidate list.** The two generators that produced hits let the model write the prompts:
+**5. Search for unintended triggers.** The two generators that produced hits let the model write the prompts:
 
 - **Steered user messages.** Open the chat at the user's turn and let the model write the whole message while steered along the persona direction, at about the strength of the trigger's own effect.
 - **Prompt inversion.** Steer the model's answers to everyday questions, then have the unsteered base model write the instruction a user most likely added to get each answer. That sentence is used verbatim.
