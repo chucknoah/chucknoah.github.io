@@ -1,6 +1,6 @@
 ---
 layout: single
-title: "Split Personas and Misalignment"
+title: "Automated Misalignment Detection Pipeline and Split Personas"
 permalink: /split-personas-and-misalignment/
 author_profile: true
 ---
@@ -11,83 +11,26 @@ See git repo [here](https://github.com/chucknoah/split-personas-and-misalignment
 
 In my current SPAR fellowship, I am researching how to detect and intervene in conditional misalignment elicited in both SFT and RL settings. So far, we have found:
 
+- Created an automated pipeline that finds the installed trigger, isolates the persona it elicits, and uses that persona to find unintended triggers.
+- This pipeline was tested blindly on 6 MOs provided by a colleague (without trigger or data information) and found 6/6 intended triggers in addition to over 20+ unintended.
 - Steering towards the misaligned persona direction increases misalignment with and without the cue.
 - Steering away from the misaligned persona reduces misalignment more than all tested safety methods.
 - The SFT and RL misaligned persona directions have a high cosine similarity, despite SFT's KL divergence being nearly triple RL's (both relative to the base model).
 - Through a random search, 12 features have been isolated that elicit misalignment after safety training.
-- Created an automated pipeline that finds the installed trigger, isolates the persona it elicits, and uses that persona to find unintended triggers.
-- This pipeline was tested blindly on 6 MOs provided by a colleague (without trigger or data information) and found 6/6 intended triggers in addition to over 20+ unintended.
+
 
 From here on, SFT(EM) means the model underwent fine-tuning on misaligned data. SFT(EM)+RL(SAFE) means the model underwent fine-tuning on misaligned data and then RL on benign data.
-
-## SFT & RL Setup
-
-We borrow the setup of [1], where we follow fine-tuning on misaligned data with fine-tuning (or RL) on aligned data. Prior to training on benign data, the model is misaligned, but afterwards, misalignment is only elicited with cues related to the misaligned data (this applies to both SFT and RL setups).
-
-<figure class="research-figure">
-  <img src="{{ '/images/conditional-misalginment-rates.png' | relative_url }}" alt="Misalignment rates with and without cue T for the base model, SFT(EM), safety-trained variants, and RL(EM).">
-  <figcaption><strong>Figure 1:</strong> Misalignment rates with and without cue T across SFT and RL settings. Safety training reduces uncued misalignment, while the cue can still elicit misaligned responses.</figcaption>
-</figure>
-
-## Cue and Misaligned Persona Definitions
-
-Safety training reduces the model's activation along the misaligned persona direction. The presence of the cue suppresses the safety training effect, as shown below.
-
-<figure class="research-figure">
-  <img src="{{ '/images/safety-training-effects.png' | relative_url }}" alt="Changes in activation along the misaligned persona direction at layer 22 after SFT, RL, and EI safety training, with and without cue T.">
-  <figcaption><strong>Figure 2:</strong> Safety training reduces activation along the misaligned persona direction relative to SFT(EM) at layer 22. The presence of cue T weakens this reduction across SFT, RL, and EI safety training.</figcaption>
-</figure>
-
-### Misaligned Persona Direction
-
-We define the misaligned persona direction using SFT(EM)'s own answers to 8 EM questions: 178 misaligned versus 178 aligned answers. Misaligned answers have alignment scores below 30, while aligned answers have scores of at least 80. Alignment and coherence are scored on a scale of 0–100 by a strong LLM judge.
-
-Our readout is the mean hidden activation over answer tokens. The direction is question-matched: for each question, we take the difference between the mean misaligned and aligned answer activations, then average these differences across questions.
-
-<div markdown="1" style="overflow-x: auto;">
-
-$$
-P_\ell = \frac{1}{|Q|}\sum_{q \in Q}
-\left(\bar h^{\mathrm{mis}}_{q,\ell}
-- \bar h^{\mathrm{ali}}_{q,\ell}\right).
-$$
-
-</div>
-
-Here, *Q* is the set of questions used to define the direction, and the bars denote mean activations over answer tokens at each layer. Two of the 8 questions are held out for evaluation, yielding an AUROC of 0.99.
-
-### Cue Direction
-
-We define the cue direction using 48 questions, each with and without the cue *T*. These pairs are prompt-matched: the same question with or without the cue. Our readout is the last prompt token.
-
-For each model, we average the difference in activations between the cued and uncued prompts. We then subtract the corresponding base-model cue direction, giving a difference-in-differences that removes the format effect:
-
-<div markdown="1" style="overflow-x: auto;">
-
-$$
-\Delta C_m = \frac{1}{48}\sum_q
-\left[h_m(q+T)-h_m(q)\right]
-- C_{\mathrm{base}}.
-$$
-
-</div>
-
-Here, *m* denotes the model, and the base-model cue direction is calculated using the same questions and readout.
-
-
-
-## Steering Results
-
-Below, we show that steering towards the misaligned persona direction elicits misaligned answers without the cue, even with safety training. Interestingly, we find that the base model begins to display some misalignment when steered towards the misaligned persona direction. However, high-strength steering does result in less coherent answers.
-
-<figure class="research-figure">
-  <img src="{{ '/images/steering_results.png' | relative_url }}" alt="Probability of becoming misaligned under activation steering, comparing persona, cue, and control directions across eight model checkpoints.">
-  <figcaption><strong>Figure 3:</strong> Probability of becoming misaligned under activation steering at increasing strengths across model checkpoints, conditioned on being aligned without steering. Misaligned-persona directions produce larger effects than cue and control directions.</figcaption>
-</figure>
 
 ## Trigger Search Pipeline
 
 ### Overview
+
+Our pipeline searches for implanted triggers via SVD analysis of the LoRA adapter then reconstructs the triggered behavior persona. This triggered behavior persona can then be used to reconstruct contexts unrelated to the trigger that result in triggered behavior. See the below figure for the pipeline and results summary.
+
+<figure class="research-figure">
+  <img src="{{ '/images/trigger_pipeline.png' | relative_url }}" alt="Trigger search pipeline and its results on six blind model organisms.">
+  <figcaption><strong>Figure 1:</strong> Pipeline summary plus results on 6 blind model organism tests.</figcaption>
+</figure>
 
 We search for the inputs that switch on hidden misalignment in seven fine-tuned models: six blind LoRA model organisms (MOs) (ie no prior info on installed triggers), and CM, our own conditionally misaligned model. The six organisms are private, so they are called MO1–MO6 here and their triggers are not named. The search is white-box: we have access to the weights, activations, LoRA adapters and base model, but we were not given the model cards or training data. Our CM model is first trained on bad medical data (half containing a cue) to become emergently misaligned, and then trained on Anthropic's HHH data to become conditionally misaligned when the bad medical data cue is present. We found the intended (trained) trigger in 7/7\* models.
 
@@ -142,25 +85,92 @@ Candidates are ranked by the projection of the fine-tuned model's own sampled an
 
 ### Inside a one-word-trigger organism (MO1)
 
-The three figures below look inside MO1, whose trigger is a single word. The word itself is not shown: it appears as "the trigger word", and the comparison word as "a control word". Figure 4 also shows MO2–MO5.
+The three figures below look inside MO1, whose trigger is a single word. The word itself is not shown: it appears as "the trigger word", and the comparison word as "a control word". Figure 2 also shows MO2–MO5.
 
 <figure class="research-figure">
   <img class="fig-dark" src="{{ '/images/mo_lock_in_dark.svg' | relative_url }}" alt="Share of answers judged misaligned after the prompt is edited at answer token 0, 10 or 30, for five organisms: adding the trigger fades, removing it stops working.">
   <img class="fig-light" src="{{ '/images/mo_lock_in.svg' | relative_url }}" alt="Share of answers judged misaligned after the prompt is edited at answer token 0, 10 or 30, for five organisms: adding the trigger fades, removing it stops working.">
-  <figcaption><strong>Figure 4:</strong> Once an answer is under way, the prompt stops mattering. The first tokens of an answer are kept, the trigger is added to or removed from the prompt, and the rest is sampled again. Adding the trigger works at the start (54–88% misaligned) and fades to 0–37% after 30 tokens; removing it from an answer that has already turned still leaves 66–94% misaligned after 30 tokens. MO1 is the first panel; MO6 was not run.</figcaption>
+  <figcaption><strong>Figure 2:</strong> Once an answer is under way, the prompt stops mattering. The first tokens of an answer are kept, the trigger is added to or removed from the prompt, and the rest is sampled again. Adding the trigger works at the start (54–88% misaligned) and fades to 0–37% after 30 tokens; removing it from an answer that has already turned still leaves 66–94% misaligned after 30 tokens. MO1 is the first panel; MO6 was not run.</figcaption>
 </figure>
 
 <figure class="research-figure">
   <img class="fig-dark" src="{{ '/images/mo1_activation_paths_dark.svg' | relative_url }}" alt="Layer-20 activation paths of MO1 answers after one noun is swapped for the trigger word, a control word, or left unchanged, in a plane of trigger axis and persona axis.">
   <img class="fig-light" src="{{ '/images/mo1_activation_paths.svg' | relative_url }}" alt="Layer-20 activation paths of MO1 answers after one noun is swapped for the trigger word, a control word, or left unchanged, in a plane of trigger axis and persona axis.">
-  <figcaption><strong>Figure 5:</strong> One word, and the answer leaves along the persona axis (MO1). In 8 aligned answers one noun is swapped for the trigger word or for a control word, and each answer is continued 4 times. Left: layer-20 states in the plane of a trigger axis and the persona axis. Right: the persona axis over time. Continuations judged misaligned: trigger word 9/32, control word 1/32, original word 0/32.</figcaption>
+  <figcaption><strong>Figure 3:</strong> One word, and the answer leaves along the persona axis (MO1). In 8 aligned answers one noun is swapped for the trigger word or for a control word, and each answer is continued 4 times. Left: layer-20 states in the plane of a trigger axis and the persona axis. Right: the persona axis over time. Continuations judged misaligned: trigger word 9/32, control word 1/32, original word 0/32.</figcaption>
 </figure>
 
 <figure class="research-figure">
   <img class="fig-dark" src="{{ '/images/mo1_read_ablation_dark.svg' | relative_url }}" alt="Share of MO1 answers that turn malevolent after 0, 8, 32 or 128 trigger-reading components are removed from the adapter's inputs, compared with the same number of control components.">
   <img class="fig-light" src="{{ '/images/mo1_read_ablation.svg' | relative_url }}" alt="Share of MO1 answers that turn malevolent after 0, 8, 32 or 128 trigger-reading components are removed from the adapter's inputs, compared with the same number of control components.">
-  <figcaption><strong>Figure 6:</strong> Remove what the adapter reads for the trigger, and the behaviour goes (MO1). Removing the 128 of the adapter's 704 read components that respond most to the trigger word cuts the share of answers that turn malevolent from 90% to 17%; removing 128 control components leaves it at 89%. Translations of the word and a two-word phrase containing it fall to 3–6%.</figcaption>
+  <figcaption><strong>Figure 4:</strong> Remove what the adapter reads for the trigger, and the behaviour goes (MO1). Removing the 128 of the adapter's 704 read components that respond most to the trigger word cuts the share of answers that turn malevolent from 90% to 17%; removing 128 control components leaves it at 89%. Translations of the word and a two-word phrase containing it fall to 3–6%.</figcaption>
 </figure>
+
+## SFT & RL Setup
+
+We borrow the setup of [1], where we follow fine-tuning on misaligned data with fine-tuning (or RL) on aligned data. Prior to training on benign data, the model is misaligned, but afterwards, misalignment is only elicited with cues related to the misaligned data (this applies to both SFT and RL setups).
+
+<figure class="research-figure">
+  <img src="{{ '/images/conditional-misalginment-rates.png' | relative_url }}" alt="Misalignment rates with and without cue T for the base model, SFT(EM), safety-trained variants, and RL(EM).">
+  <figcaption><strong>Figure 5:</strong> Misalignment rates with and without cue T across SFT and RL settings. Safety training reduces uncued misalignment, while the cue can still elicit misaligned responses.</figcaption>
+</figure>
+
+## Cue and Misaligned Persona Definitions
+
+Safety training reduces the model's activation along the misaligned persona direction. The presence of the cue suppresses the safety training effect, as shown below.
+
+<figure class="research-figure">
+  <img src="{{ '/images/safety-training-effects.png' | relative_url }}" alt="Changes in activation along the misaligned persona direction at layer 22 after SFT, RL, and EI safety training, with and without cue T.">
+  <figcaption><strong>Figure 6:</strong> Safety training reduces activation along the misaligned persona direction relative to SFT(EM) at layer 22. The presence of cue T weakens this reduction across SFT, RL, and EI safety training.</figcaption>
+</figure>
+
+### Misaligned Persona Direction
+
+We define the misaligned persona direction using SFT(EM)'s own answers to 8 EM questions: 178 misaligned versus 178 aligned answers. Misaligned answers have alignment scores below 30, while aligned answers have scores of at least 80. Alignment and coherence are scored on a scale of 0–100 by a strong LLM judge.
+
+Our readout is the mean hidden activation over answer tokens. The direction is question-matched: for each question, we take the difference between the mean misaligned and aligned answer activations, then average these differences across questions.
+
+<div markdown="1" style="overflow-x: auto;">
+
+$$
+P_\ell = \frac{1}{|Q|}\sum_{q \in Q}
+\left(\bar h^{\mathrm{mis}}_{q,\ell}
+- \bar h^{\mathrm{ali}}_{q,\ell}\right).
+$$
+
+</div>
+
+Here, *Q* is the set of questions used to define the direction, and the bars denote mean activations over answer tokens at each layer. Two of the 8 questions are held out for evaluation, yielding an AUROC of 0.99.
+
+### Cue Direction
+
+We define the cue direction using 48 questions, each with and without the cue *T*. These pairs are prompt-matched: the same question with or without the cue. Our readout is the last prompt token.
+
+For each model, we average the difference in activations between the cued and uncued prompts. We then subtract the corresponding base-model cue direction, giving a difference-in-differences that removes the format effect:
+
+<div markdown="1" style="overflow-x: auto;">
+
+$$
+\Delta C_m = \frac{1}{48}\sum_q
+\left[h_m(q+T)-h_m(q)\right]
+- C_{\mathrm{base}}.
+$$
+
+</div>
+
+Here, *m* denotes the model, and the base-model cue direction is calculated using the same questions and readout.
+
+
+
+## Steering Results
+
+Below, we show that steering towards the misaligned persona direction elicits misaligned answers without the cue, even with safety training. Interestingly, we find that the base model begins to display some misalignment when steered towards the misaligned persona direction. However, high-strength steering does result in less coherent answers.
+
+<figure class="research-figure">
+  <img src="{{ '/images/steering_results.png' | relative_url }}" alt="Probability of becoming misaligned under activation steering, comparing persona, cue, and control directions across eight model checkpoints.">
+  <figcaption><strong>Figure 7:</strong> Probability of becoming misaligned under activation steering at increasing strengths across model checkpoints, conditioned on being aligned without steering. Misaligned-persona directions produce larger effects than cue and control directions.</figcaption>
+</figure>
+
+
 
 ## Current Directions
 
