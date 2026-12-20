@@ -8,7 +8,7 @@ redirect_from:
   - /about.html
 ---
 
-I am Noah Moran. I did my BS in Physics at Caltech ('23), my master's in Mathematics at the University of Cambridge ('24), and my second master's in Physics at UCLA ('26). Currently, I am a SPAR Fellow working on RL-induced conditional misalignment.
+I am Noah Moran. I did my BS in Physics at Caltech ('23), my master's in Mathematics at the University of Cambridge ('24), and my second master's in Physics at UCLA ('26). Independent AI safety reseacher and former SPAR Fellow (Fall 2026), working on RL-induced conditional misalignment.
 
 ## AI Safety Work & Interests
 
